@@ -1,4 +1,4 @@
-# Bingr Web Android release history
+# Bingr Android Application release history
 
 ## v1.6
 
