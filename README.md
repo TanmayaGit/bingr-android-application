@@ -8,6 +8,16 @@ Download the signed APK from [Releases](../../releases). Use v1.6 to update an e
 
 See the [changelog](CHANGELOG.md) for v1.0 through v1.6. The source in this repository is the v1.6 snapshot. The older releases preserve their original APKs.
 
+## GitHub Packages
+
+The same signed APKs are available as OCI artifacts in GitHub Packages. After authenticating ORAS to GHCR with package read access, pull the version you need.
+
+```bash
+oras pull ghcr.io/tanmayagit/bingr-web-android:v1.6
+```
+
+The [APK checksums](release-assets/SHA256SUMS) apply to both GitHub Releases and GitHub Packages.
+
 ## Sign in
 
 Email and password sign-in runs inside the app. Google or GitHub sign-in uses Bingr’s browser approval page. Approve the device and then return to the app. If Bingr’s sign-in service is unavailable, the app shows an error. The v1.6 handoff was tested with simulated responses.
