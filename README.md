@@ -1,6 +1,6 @@
-# Bingr Web for Android
+# Bingr Android Application
 
-An Android WebView wrapper for Bingr with a custom launcher icon, automatic domain fallback, and a saved custom HTTPS address. Full-screen video switches to landscape and can fill the display around the camera cutout. The player lock blocks accidental touches while playback continues.
+An Android application for Bingr with a custom launcher icon, automatic domain fallback, and a saved custom HTTPS address. Full-screen video switches to landscape and can fill the display around the camera cutout. The player lock blocks accidental touches while playback continues.
 
 ## Install
 
@@ -10,7 +10,7 @@ See the [changelog](CHANGELOG.md) for v1.0 through v1.6. The source in this repo
 
 ## GitHub Packages
 
-The same signed APKs are available as OCI artifacts in GitHub Packages. After authenticating ORAS to GHCR with package read access, pull the version you need.
+The same signed APKs are available from the existing private GitHub Packages archive. After authenticating ORAS to GHCR with package read access, pull the version you need.
 
 ```bash
 oras pull ghcr.io/tanmayagit/bingr-web-android:v1.6
