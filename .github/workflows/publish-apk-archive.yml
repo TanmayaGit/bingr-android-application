@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          package="ghcr.io/${GITHUB_REPOSITORY,,}"
+          package="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bingr-web-android"
           repository_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           cd release-assets
           for minor in {0..6}; do
