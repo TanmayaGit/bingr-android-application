@@ -1,0 +1,10 @@
+/build/
+/sdk/
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+keystore-password

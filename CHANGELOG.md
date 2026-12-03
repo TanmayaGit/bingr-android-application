@@ -1,0 +1,38 @@
+# Bingr Web Android release history
+
+## v1.6
+
+- Saves WebView session cookies and prefers the last working domain to reduce unexpected sign-outs.
+- Keeps email sign-in in the app and uses Bingr’s device approval flow for Google or GitHub sign-in.
+- The browser handoff passed simulated tests. Live sign-in on `bingr.st` could not be verified because its authentication endpoint returned HTTP 403 during testing.
+
+## v1.5
+
+- Extends landscape content to the display edges by removing the strip of app padding beside the camera cutout.
+- Keeps the Lock control clear of the cutout.
+
+## v1.4
+
+- Rotates full-screen playback to landscape and restores the previous orientation on exit.
+- Uses a lock icon that hides after a short delay and reappears on touch.
+
+## v1.3
+
+- Opens the website in immersive full-screen mode.
+- Adds a player lock to prevent accidental taps or swipes from interrupting playback.
+
+## v1.2
+
+- Adds **Change website** to the Options menu and website error screen.
+- Saves the selected HTTPS address and opens it on subsequent launches.
+- Adds a menu option to return to automatic Bingr domain selection.
+
+## v1.1
+
+- Replaces the launcher icon with the enhanced star-and-dot artwork.
+- Adds launcher icon variants for adaptive and themed display.
+
+## v1.0
+
+- First Android APK, with live Bingr website content in a WebView.
+- Checks the official domain directory, follows verified permanent redirects, and falls back to known Bingr addresses when available.
