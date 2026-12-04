@@ -142,7 +142,7 @@ public final class MainActivity extends Activity {
         options.setContentDescription("Options");
         options.setBackground(controlBackground());
         options.setOnClickListener(view -> showOptions());
-        screen.addView(options, edgeControl(Gravity.LEFT, OPTIONS_TOP_DP));
+        screen.addView(options, edgeControl(Gravity.TOP | Gravity.LEFT, OPTIONS_TOP_DP));
         if (Build.VERSION.SDK_INT >= 28) {
             root.setOnApplyWindowInsetsListener((view, insets) -> applyDisplayInsets(insets));
             root.requestApplyInsets();
@@ -170,7 +170,7 @@ public final class MainActivity extends Activity {
         else screen.setPadding(left, top, right, bottom);
         positionEdgeControl(options, OPTIONS_TOP_DP, landscape ? top : 0,
                 landscape ? left : 0, 0);
-        if (playerLock != null) positionEdgeControl(playerLock, EDGE_MARGIN_DP, top, 0, right);
+        if (playerLock != null) positionEdgeControl(playerLock, 0, 0, 0, right);
         return insets;
     }
 
@@ -206,9 +206,9 @@ public final class MainActivity extends Activity {
         return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), pill, null);
     }
 
-    private FrameLayout.LayoutParams edgeControl(int side, int topDp) {
+    private FrameLayout.LayoutParams edgeControl(int gravity, int topDp) {
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(48), dp(48),
-                Gravity.TOP | side);
+                gravity);
         int margin = dp(EDGE_MARGIN_DP);
         params.setMargins(margin, dp(topDp), margin, 0);
         return params;
@@ -584,7 +584,7 @@ public final class MainActivity extends Activity {
         playerLock.setOnFocusChangeListener((control, focused) -> {
             if (!focused && playerLock == control) showPlayerLock();
         });
-        player.addView(playerLock, edgeControl(Gravity.RIGHT, EDGE_MARGIN_DP));
+        player.addView(playerLock, edgeControl(Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0));
         root.addView(player, new FrameLayout.LayoutParams(-1, -1));
         root.requestApplyInsets();
         setPlayerLocked(false);

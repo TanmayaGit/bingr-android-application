@@ -1,5 +1,10 @@
 # Bingr Android Application release history
 
+## v1.8
+
+- Moved the full-screen player’s Lock and Unlock control to the middle of the right edge, away from the corners and bottom playback controls.
+- Kept the three-dot Options menu on the upper left.
+
 ## v1.7
 
 - Moved the three-dot Options menu to the upper left, below the site header, to avoid overlapping controls on the right.

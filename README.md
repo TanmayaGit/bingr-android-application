@@ -13,7 +13,7 @@ See the [changelog](CHANGELOG.md) for the release history. Releases v1.0 through
 The same signed APKs are available from the existing private GitHub Packages archive. After authenticating ORAS to GHCR with package read access, pull the version you need.
 
 ```bash
-oras pull ghcr.io/tanmayagit/bingr-web-android:v1.7
+oras pull ghcr.io/tanmayagit/bingr-web-android:latest
 ```
 
 The [APK checksums](release-assets/SHA256SUMS) apply to both GitHub Releases and GitHub Packages.
