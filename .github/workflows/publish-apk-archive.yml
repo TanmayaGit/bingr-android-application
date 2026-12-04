@@ -1,6 +1,11 @@
-name: Publish APK archive
+name: Publish signed APK releases
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'release-assets/**'
+      - '.github/workflows/publish-apk-archive.yml'
   workflow_dispatch:
 
 permissions:
@@ -12,35 +17,96 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out the archive
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify original APK digests
-        run: sha256sum --check release-assets/SHA256SUMS
-      - name: Publish GitHub Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify signed APKs and release notes
+        id: archive
         shell: bash
         run: |
           set -euo pipefail
-          for minor in {0..6}; do
-            tag="v1.$minor"
+          tools="${ANDROID_HOME:?Android SDK is unavailable}/build-tools/35.0.0"
+          expected_certificate=ce11b73edcab9d159ae75d5895aff7dedba2fdf6b7e321814cff56adcf9163fb
+          declare -A recorded
+          while IFS= read -r line; do
+            if [[ ! "$line" =~ ^[a-f0-9]{64}[[:space:]]{2}release-assets/Bingr-Web-(v[0-9]+\.[0-9]+(\.[0-9]+)?)\.apk$ ]]; then
+              echo "Invalid checksum manifest row." >&2
+              exit 1
+            fi
+            tag="${BASH_REMATCH[1]}"
+            if [[ -n "${recorded[$tag]:-}" ]]; then
+              echo "Duplicate checksum for $tag." >&2
+              exit 1
+            fi
+            recorded[$tag]=1
+          done < release-assets/SHA256SUMS
+          sha256sum --check --strict release-assets/SHA256SUMS
+          shopt -s nullglob
+          apks=(release-assets/*.apk)
+          if (( ${#apks[@]} == 0 || ${#apks[@]} != ${#recorded[@]} )); then
+            echo "Every APK must have exactly one recorded checksum." >&2
+            exit 1
+          fi
+          printf '%s\n' "${!recorded[@]}" | sort -V > "$RUNNER_TEMP/bingr-release-tags"
+          previous=0
+          while IFS= read -r tag; do
+            asset="release-assets/Bingr-Web-$tag.apk"
+            if [[ ! -s "release-assets/$tag.md" ]]; then
+              echo "Missing release notes for $tag." >&2
+              exit 1
+            fi
+            certificate=$("$tools/apksigner" verify --print-certs "$asset" |
+              awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}')
+            if [[ "$certificate" != "$expected_certificate" ]]; then
+              echo "Unexpected signer for $tag." >&2
+              exit 1
+            fi
+            manifest=$("$tools/aapt2" dump badging "$asset")
+            version="${tag#v}"
+            if [[ "$manifest" != "package: name='app.bingr.wrapper'"* || "$manifest" != *"versionName='$version'"* ||
+                  ! "$manifest" =~ versionCode=\'([0-9]+)\' ]]; then
+              echo "APK package or version does not match $tag." >&2
+              exit 1
+            fi
+            version_code="${BASH_REMATCH[1]}"
+            if (( version_code <= previous )); then
+              echo "Android version codes must increase with release versions." >&2
+              exit 1
+            fi
+            previous="$version_code"
+          done < "$RUNNER_TEMP/bingr-release-tags"
+          echo "latest=$(tail -n 1 "$RUNNER_TEMP/bingr-release-tags")" >> "$GITHUB_OUTPUT"
+      - name: Publish GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST_TAG: ${{ steps.archive.outputs.latest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r tag; do
             asset="release-assets/Bingr-Web-$tag.apk"
             latest=false
-            if [[ "$tag" == v1.6 ]]; then latest=true; fi
+            if [[ "$tag" == "$LATEST_TAG" ]]; then latest=true; fi
             if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "${asset##*/}"; then
                 gh release upload "$tag" "$asset" --repo "$GITHUB_REPOSITORY"
               fi
             else
+              notes="$RUNNER_TEMP/$tag.md"
+              cp "release-assets/$tag.md" "$notes"
+              digest=$(sha256sum "$asset" | cut -d' ' -f1)
+              if ! grep -Fq "$digest" "$notes"; then
+                printf '\n**SHA-256:** `%s`\n' "$digest" >> "$notes"
+              fi
               gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" \
-                --target "$GITHUB_SHA" --title "Bingr Web $tag" \
-                --notes-file "release-assets/$tag.md" --latest="$latest"
+                --target "$GITHUB_SHA" --title "Bingr Android Application $tag" \
+                --notes-file "$notes" --latest="$latest"
             fi
-          done
+          done < "$RUNNER_TEMP/bingr-release-tags"
       - name: Install ORAS
         uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
         with:
@@ -48,6 +114,7 @@ jobs:
       - name: Publish APKs to GitHub Packages
         env:
           GH_TOKEN: ${{ github.token }}
+          LATEST_TAG: ${{ steps.archive.outputs.latest }}
         shell: bash
         run: |
           set -euo pipefail
@@ -55,14 +122,24 @@ jobs:
           package="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bingr-web-android"
           repository_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           cd release-assets
-          for minor in {0..6}; do
-            tag="v1.$minor"
-            tags="$tag"
-            if [[ "$tag" == v1.6 ]]; then tags="$tag,latest"; fi
-            oras push "$package:$tags" \
+          while IFS= read -r tag; do
+            if manifest=$(oras manifest fetch "$package:$tag" 2>"$RUNNER_TEMP/oras-error"); then
+              digest=$(sha256sum "Bingr-Web-$tag.apk" | cut -d' ' -f1)
+              jq -e --arg digest "sha256:$digest" '.layers | length == 1 and .[0].digest == $digest' <<< "$manifest" >/dev/null
+              continue
+            elif ! grep -Eiq 'not found|manifest unknown' "$RUNNER_TEMP/oras-error"; then
+              cat "$RUNNER_TEMP/oras-error" >&2
+              exit 1
+            fi
+            oras push "$package:$tag" \
               --artifact-type application/vnd.android.package-archive \
               --annotation "org.opencontainers.image.source=$repository_url" \
               --annotation "org.opencontainers.image.version=$tag" \
               --annotation "org.opencontainers.image.description=Signed Bingr Web Android APK" \
               "Bingr-Web-$tag.apk:application/vnd.android.package-archive"
-          done
+          done < "$RUNNER_TEMP/bingr-release-tags"
+          newest=$(oras resolve "$package:$LATEST_TAG")
+          current=$(oras resolve "$package:latest" 2>/dev/null || true)
+          if [[ "$current" != "$newest" ]]; then
+            oras tag "$package@$newest" latest
+          fi
