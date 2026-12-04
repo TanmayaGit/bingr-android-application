@@ -1,5 +1,10 @@
 # Bingr Android Application release history
 
+## v1.7
+
+- Moved the three-dot Options menu to the upper left, below the site header, to avoid overlapping controls on the right.
+- Kept the full-screen player’s Lock and Unlock control on the upper right, clear of the display cutout.
+
 ## v1.6
 
 - Saves WebView session cookies and prefers the last working domain to reduce unexpected sign-outs.

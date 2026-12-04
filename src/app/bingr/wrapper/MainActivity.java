@@ -54,6 +54,8 @@ import java.util.concurrent.TimeUnit;
 public final class MainActivity extends Activity {
     private static final String CUSTOM_URL = "custom_url";
     private static final long LOCK_ICON_TIMEOUT_MS = 3_000;
+    private static final int EDGE_MARGIN_DP = 12;
+    private static final int OPTIONS_TOP_DP = 64;
     private final ExecutorService workers = Executors.newFixedThreadPool(3);
     private final DomainResolver resolver = new DomainResolver(DomainResolver::download);
     private final int background = Color.rgb(19, 20, 31);
@@ -140,7 +142,7 @@ public final class MainActivity extends Activity {
         options.setContentDescription("Options");
         options.setBackground(controlBackground());
         options.setOnClickListener(view -> showOptions());
-        screen.addView(options, topEnd(dp(48)));
+        screen.addView(options, edgeControl(Gravity.LEFT, OPTIONS_TOP_DP));
         if (Build.VERSION.SDK_INT >= 28) {
             root.setOnApplyWindowInsetsListener((view, insets) -> applyDisplayInsets(insets));
             root.requestApplyInsets();
@@ -162,23 +164,24 @@ public final class MainActivity extends Activity {
         int bottom = cutout == null ? 0 : cutout.getSafeInsetBottom();
         boolean landscape = getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_LANDSCAPE;
-        int end = root.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? left : right;
 
         // Keep the portrait page clear of the cutout and let landscape content fill the window.
         if (landscape) screen.setPadding(0, 0, 0, 0);
         else screen.setPadding(left, top, right, bottom);
-        positionEdgeControl(options, landscape ? top : 0, landscape ? end : 0);
-        if (playerLock != null) positionEdgeControl(playerLock, top, end);
+        positionEdgeControl(options, OPTIONS_TOP_DP, landscape ? top : 0,
+                landscape ? left : 0, 0);
+        if (playerLock != null) positionEdgeControl(playerLock, EDGE_MARGIN_DP, top, 0, right);
         return insets;
     }
 
-    private void positionEdgeControl(View control, int topInset, int endInset) {
+    private void positionEdgeControl(View control, int topDp, int topInset,
+            int leftInset, int rightInset) {
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) control.getLayoutParams();
-        int top = dp(12) + topInset;
-        int end = dp(12) + endInset;
-        if (params.topMargin == top && params.getMarginEnd() == end) return;
-        params.topMargin = top;
-        params.setMarginEnd(end);
+        int top = dp(topDp) + topInset;
+        int left = dp(EDGE_MARGIN_DP) + leftInset;
+        int right = dp(EDGE_MARGIN_DP) + rightInset;
+        if (params.topMargin == top && params.leftMargin == left && params.rightMargin == right) return;
+        params.setMargins(left, top, right, 0);
         control.setLayoutParams(params);
     }
 
@@ -203,11 +206,11 @@ public final class MainActivity extends Activity {
         return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), pill, null);
     }
 
-    private FrameLayout.LayoutParams topEnd(int width) {
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, dp(48),
-                Gravity.TOP | Gravity.END);
-        params.topMargin = dp(12);
-        params.setMarginEnd(dp(12));
+    private FrameLayout.LayoutParams edgeControl(int side, int topDp) {
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(48), dp(48),
+                Gravity.TOP | side);
+        int margin = dp(EDGE_MARGIN_DP);
+        params.setMargins(margin, dp(topDp), margin, 0);
         return params;
     }
 
@@ -581,7 +584,7 @@ public final class MainActivity extends Activity {
         playerLock.setOnFocusChangeListener((control, focused) -> {
             if (!focused && playerLock == control) showPlayerLock();
         });
-        player.addView(playerLock, topEnd(dp(48)));
+        player.addView(playerLock, edgeControl(Gravity.RIGHT, EDGE_MARGIN_DP));
         root.addView(player, new FrameLayout.LayoutParams(-1, -1));
         root.requestApplyInsets();
         setPlayerLocked(false);

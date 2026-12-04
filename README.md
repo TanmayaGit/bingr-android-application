@@ -6,14 +6,14 @@ An Android application for Bingr with a custom launcher icon, automatic domain f
 
 Download the signed APK from [Releases](../../releases). Use the latest signed release to update an earlier Bingr installation. Android 7.0 or later is required.
 
-See the [changelog](CHANGELOG.md) for v1.0 through v1.6. The source in this repository is the v1.6 snapshot. The older releases preserve their original APKs.
+See the [changelog](CHANGELOG.md) for the release history. Releases v1.0 through v1.5 are preserved as original APKs.
 
 ## GitHub Packages
 
 The same signed APKs are available from the existing private GitHub Packages archive. After authenticating ORAS to GHCR with package read access, pull the version you need.
 
 ```bash
-oras pull ghcr.io/tanmayagit/bingr-web-android:v1.6
+oras pull ghcr.io/tanmayagit/bingr-web-android:v1.7
 ```
 
 The [APK checksums](release-assets/SHA256SUMS) apply to both GitHub Releases and GitHub Packages.
