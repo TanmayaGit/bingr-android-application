@@ -1,0 +1,7 @@
+<resources>
+    <style name="BingrTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101316</item>
+        <item name="android:colorAccent">#A2E8D0</item>
+        <item name="android:colorBackground">#101316</item>
+    </style>
+</resources>

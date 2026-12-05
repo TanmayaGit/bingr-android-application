@@ -55,11 +55,13 @@ public final class MainActivity extends Activity {
     private static final String CUSTOM_URL = "custom_url";
     private static final long LOCK_ICON_TIMEOUT_MS = 3_000;
     private static final int EDGE_MARGIN_DP = 12;
-    private static final int OPTIONS_TOP_DP = 64;
+    private static final int HEADER_DP = 52;
+    private static final int ACCENT = 0xFFA2E8D0;
+    private TextView hostLabel;
     private final ExecutorService workers = Executors.newFixedThreadPool(3);
     private final DomainResolver resolver = new DomainResolver(DomainResolver::download);
-    private final int background = Color.rgb(19, 20, 31);
-    private final int foreground = Color.rgb(246, 244, 255);
+    private final int background = 0xFF101316;
+    private final int foreground = 0xFFF3F5F3;
 
     private FrameLayout root;
     private FrameLayout screen;
@@ -115,7 +117,9 @@ public final class MainActivity extends Activity {
         root.addView(screen, new FrameLayout.LayoutParams(-1, -1));
         webView = new WebView(this);
         webView.setBackgroundColor(background);
-        screen.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams page = new FrameLayout.LayoutParams(-1, -1);
+        page.topMargin = dp(HEADER_DP);
+        screen.addView(webView, page);
         browserSignIn = new BrowserSignIn(this, webView);
         setupWebView();
 
@@ -124,11 +128,20 @@ public final class MainActivity extends Activity {
         status.setGravity(Gravity.CENTER);
         status.setPadding(dp(24), dp(12), dp(24), dp(12));
         status.setBackgroundColor(background);
-        screen.addView(status, new FrameLayout.LayoutParams(-1, -1));
+        status.setVisibility(View.GONE);
+        screen.addView(status, new FrameLayout.LayoutParams(page));
+        TextView title = new TextView(this);
+        title.setText("Connection unavailable");
+        title.setTextSize(24);
+        title.setTextColor(foreground);
+        title.setGravity(Gravity.CENTER);
+        status.addView(title);
+
         message = new TextView(this);
         message.setGravity(Gravity.CENTER);
         message.setTextColor(foreground);
         message.setTextSize(16);
+        message.setPadding(0, dp(8), 0, dp(16));
         status.addView(message, new LinearLayout.LayoutParams(-1, -2));
         retry = button("Try again");
         retry.setOnClickListener(view -> openStartPage());
@@ -142,7 +155,25 @@ public final class MainActivity extends Activity {
         options.setContentDescription("Options");
         options.setBackground(controlBackground());
         options.setOnClickListener(view -> showOptions());
-        screen.addView(options, edgeControl(Gravity.TOP | Gravity.LEFT, OPTIONS_TOP_DP));
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(6), 0, dp(16), 0);
+        header.setBackgroundColor(0xFF191E21);
+        header.addView(options, dp(48), dp(48));
+        TextView brand = new TextView(this);
+        brand.setText("Bingr");
+        brand.setTextColor(foreground);
+        brand.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        brand.setTextSize(21);
+        brand.setPadding(dp(10), 0, dp(12), 0);
+        header.addView(brand);
+        hostLabel = new TextView(this);
+        hostLabel.setGravity(Gravity.RIGHT);
+        hostLabel.setTextColor(ACCENT);
+        hostLabel.setSingleLine(true);
+        hostLabel.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        header.addView(hostLabel, new LinearLayout.LayoutParams(0, -2, 1));
+        screen.addView(header, new FrameLayout.LayoutParams(-1, dp(HEADER_DP)));
         if (Build.VERSION.SDK_INT >= 28) {
             root.setOnApplyWindowInsetsListener((view, insets) -> applyDisplayInsets(insets));
             root.requestApplyInsets();
@@ -168,8 +199,8 @@ public final class MainActivity extends Activity {
         // Keep the portrait page clear of the cutout and let landscape content fill the window.
         if (landscape) screen.setPadding(0, 0, 0, 0);
         else screen.setPadding(left, top, right, bottom);
-        positionEdgeControl(options, OPTIONS_TOP_DP, landscape ? top : 0,
-                landscape ? left : 0, 0);
+        ((View) options.getParent()).setPadding(dp(6) + (landscape ? left : 0), 0,
+                dp(16) + (landscape ? right : 0), 0);
         if (playerLock != null) positionEdgeControl(playerLock, 0, 0, 0, right);
         return insets;
     }
@@ -195,13 +226,15 @@ public final class MainActivity extends Activity {
         Button button = new Button(this, null, android.R.attr.borderlessButtonStyle);
         button.setText(text);
         button.setAllCaps(false);
-        button.setTextColor(Color.rgb(196, 184, 255));
+        button.setTextColor(ACCENT);
+        button.setMinHeight(dp(48));
         return button;
     }
 
     private RippleDrawable controlBackground() {
         GradientDrawable pill = new GradientDrawable();
-        pill.setColor(0xE5232530);
+        pill.setColor(0xE5253030);
+        pill.setStroke(dp(1), 0x556B8F86);
         pill.setCornerRadius(dp(24));
         return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), pill, null);
     }
@@ -271,6 +304,7 @@ public final class MainActivity extends Activity {
                 if (BingrLogin.mirrorLogin(activeOrigin, view.getUrl(), target)) {
                     browserSignIn.cancel();
                     activeOrigin = origin;
+                    hostLabel.setText(origin.getHost());
                     openingUrl = origin.resolve("/home");
                     if (customUrl == null) preferences.edit().putString("last", origin.toString()).apply();
                     return false;
@@ -281,7 +315,12 @@ public final class MainActivity extends Activity {
                         return false;
                     }
                     loadFailed = true;
-                    showStatus("Bingr redirected to a different address. Try again or change the website.", true);
+                    if (!alternateTried) {
+                        alternateTried = true;
+                        findDomain(activeOrigin);
+                    } else {
+                        showStatus("Bingr redirected to another address. Choose a website to continue.", true);
+                    }
                     return true;
                 }
                 if (request.hasGesture()) {
@@ -360,11 +399,11 @@ public final class MainActivity extends Activity {
     }
 
     private void openStartPage() {
-        if (customUrl == null) {
-            findDomain(null);
-        } else {
-            loadHome(customUrl);
-        }
+        alternateTried = false;
+        lastCheck = SystemClock.elapsedRealtime();
+        URI last = DomainResolver.httpsOrigin(preferences.getString("last", null));
+        URI origin = last == null ? DomainResolver.PRIMARY : last;
+        loadHome(customUrl == null ? origin.resolve("/home") : customUrl);
     }
 
     @Override
@@ -397,7 +436,8 @@ public final class MainActivity extends Activity {
         checking = true;
         if (!quiet) {
             webView.stopLoading();
-            showStatus("Checking Bingr’s address…", false);
+            status.setVisibility(View.GONE);
+            hostLabel.setText("Finding website…");
         }
         URI last = DomainResolver.httpsOrigin(preferences.getString("last", null));
         Future<List<URI>> directory = workers.submit(resolver::directoryEntries);
@@ -423,6 +463,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing() || request != domainRequest) return;
                 checking = false;
+                if (activeOrigin != null) hostLabel.setText(activeOrigin.getHost());
                 if (selected == null) {
                     if (!quiet) {
                         showStatus("Bingr’s addresses are currently unreachable. Try again or enter another address.", true);
@@ -440,6 +481,7 @@ public final class MainActivity extends Activity {
         browserSignIn.cancel();
         activeOrigin = DomainResolver.httpsOrigin(url.toString());
         openingUrl = url;
+        hostLabel.setText(activeOrigin.getHost());
         loaded = false;
         loadFailed = false;
         if (customUrl == null) preferences.edit().putString("last", activeOrigin.toString()).apply();
@@ -461,9 +503,34 @@ public final class MainActivity extends Activity {
         List<String> options = new ArrayList<>(Arrays.asList(
                 "Change website", automatic, "Reload page", "Open homepage in browser"));
         if (browserSignIn.canReopenApproval()) options.add("Open sign-in approval");
-        new AlertDialog.Builder(this)
-                .setTitle(domain)
-                .setItems(options.toArray(new String[0]), (dialog, option) -> {
+        android.app.Dialog sheet = new android.app.Dialog(this);
+        sheet.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20), dp(20), dp(20), dp(16));
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(0xFF1D2427);
+        surface.setCornerRadius(dp(24));
+        panel.setBackground(surface);
+        TextView heading = new TextView(this);
+        heading.setText("App settings");
+        heading.setTextColor(foreground);
+        heading.setTextSize(24);
+        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        panel.addView(heading);
+        TextView address = new TextView(this);
+        address.setText(domain);
+        address.setTextColor(ACCENT);
+        address.setPadding(0, dp(4), 0, dp(12));
+        panel.addView(address);
+        for (int i = 0; i < options.size(); i++) {
+            final int option = i;
+            Button row = button(options.get(i));
+            row.setTextColor(foreground);
+            row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            panel.addView(row, -1, -2);
+            row.setOnClickListener(view -> {
+                sheet.dismiss();
                     switch (option) {
                         case 0:
                             showWebsiteEditor();
@@ -496,8 +563,17 @@ public final class MainActivity extends Activity {
                             browserSignIn.openApproval();
                             break;
                     }
-                })
-                .show();
+            });
+        }
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(panel);
+        scroll.setPadding(dp(8), dp(8), dp(8), dp(8));
+        sheet.setContentView(scroll);
+        android.view.Window window = sheet.getWindow();
+        window.setBackgroundDrawableResource(android.R.color.transparent);
+        window.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        window.setLayout(Math.min(root.getWidth(), dp(520)), -2);
+        sheet.show();
     }
 
     private void showWebsiteEditor() {
@@ -597,6 +673,7 @@ public final class MainActivity extends Activity {
         touchShield.setVisibility(locked ? View.VISIBLE : View.GONE);
         video.setImportantForAccessibility(locked
                 ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : videoAccessibility);
+        playerLock.setImageTintList(ColorStateList.valueOf(locked ? ACCENT : Color.WHITE));
         playerLock.setImageResource(locked ? R.drawable.ic_lock : R.drawable.ic_lock_open);
         playerLock.setContentDescription(locked ? "Unlock video controls" : "Lock video controls");
         showPlayerLock();

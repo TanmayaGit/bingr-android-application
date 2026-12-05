@@ -1,5 +1,12 @@
 # Bingr Android Application release history
 
+## v1.9
+
+- Opens the saved website immediately. Automatic mode starts with the last used domain and checks alternatives if the first address fails.
+- Gives Bingr a charcoal header, a mint domain label and a left-side menu with its own space above the website.
+- Moves settings into a scrollable bottom sheet and distinguishes the active player lock with a mint icon.
+- Android can show its system launch splash. Website loading time depends on the site and connection.
+
 ## v1.8
 
 - Moved the full-screen player’s Lock and Unlock control to the middle of the right edge, away from the corners and bottom playback controls.
