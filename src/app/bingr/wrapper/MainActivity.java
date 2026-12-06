@@ -55,9 +55,8 @@ public final class MainActivity extends Activity {
     private static final String CUSTOM_URL = "custom_url";
     private static final long LOCK_ICON_TIMEOUT_MS = 3_000;
     private static final int EDGE_MARGIN_DP = 12;
-    private static final int HEADER_DP = 52;
+    private static final String DEFAULT_HOME = "https://hdplay4u.tv/";
     private static final int ACCENT = 0xFFA2E8D0;
-    private TextView hostLabel;
     private final ExecutorService workers = Executors.newFixedThreadPool(3);
     private final DomainResolver resolver = new DomainResolver(DomainResolver::download);
     private final int background = 0xFF101316;
@@ -65,7 +64,6 @@ public final class MainActivity extends Activity {
 
     private FrameLayout root;
     private FrameLayout screen;
-    private ImageButton options;
     private LinearLayout status;
     private TextView message;
     private Button retry;
@@ -99,6 +97,10 @@ public final class MainActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         preferences = getSharedPreferences("domains", MODE_PRIVATE);
+        if (!preferences.getBoolean("hdplay_home_applied", false)) {
+            preferences.edit().putString(CUSTOM_URL, DEFAULT_HOME)
+                    .putBoolean("hdplay_home_applied", true).apply();
+        }
         customUrl = WebsiteAddress.parse(preferences.getString(CUSTOM_URL, ""));
         root = new FrameLayout(this);
         root.setBackgroundColor(background);
@@ -118,7 +120,6 @@ public final class MainActivity extends Activity {
         webView = new WebView(this);
         webView.setBackgroundColor(background);
         FrameLayout.LayoutParams page = new FrameLayout.LayoutParams(-1, -1);
-        page.topMargin = dp(HEADER_DP);
         screen.addView(webView, page);
         browserSignIn = new BrowserSignIn(this, webView);
         setupWebView();
@@ -150,30 +151,6 @@ public final class MainActivity extends Activity {
         changeWebsite.setOnClickListener(view -> showWebsiteEditor());
         status.addView(changeWebsite, new LinearLayout.LayoutParams(-2, -2));
 
-        options = new ImageButton(this);
-        options.setImageResource(R.drawable.ic_options);
-        options.setContentDescription("Options");
-        options.setBackground(controlBackground());
-        options.setOnClickListener(view -> showOptions());
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(6), 0, dp(16), 0);
-        header.setBackgroundColor(0xFF191E21);
-        header.addView(options, dp(48), dp(48));
-        TextView brand = new TextView(this);
-        brand.setText("Bingr");
-        brand.setTextColor(foreground);
-        brand.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        brand.setTextSize(21);
-        brand.setPadding(dp(10), 0, dp(12), 0);
-        header.addView(brand);
-        hostLabel = new TextView(this);
-        hostLabel.setGravity(Gravity.RIGHT);
-        hostLabel.setTextColor(ACCENT);
-        hostLabel.setSingleLine(true);
-        hostLabel.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        header.addView(hostLabel, new LinearLayout.LayoutParams(0, -2, 1));
-        screen.addView(header, new FrameLayout.LayoutParams(-1, dp(HEADER_DP)));
         if (Build.VERSION.SDK_INT >= 28) {
             root.setOnApplyWindowInsetsListener((view, insets) -> applyDisplayInsets(insets));
             root.requestApplyInsets();
@@ -189,18 +166,7 @@ public final class MainActivity extends Activity {
         }
 
         DisplayCutout cutout = insets.getDisplayCutout();
-        int left = cutout == null ? 0 : cutout.getSafeInsetLeft();
-        int top = cutout == null ? 0 : cutout.getSafeInsetTop();
         int right = cutout == null ? 0 : cutout.getSafeInsetRight();
-        int bottom = cutout == null ? 0 : cutout.getSafeInsetBottom();
-        boolean landscape = getResources().getConfiguration().orientation
-                == Configuration.ORIENTATION_LANDSCAPE;
-
-        // Keep the portrait page clear of the cutout and let landscape content fill the window.
-        if (landscape) screen.setPadding(0, 0, 0, 0);
-        else screen.setPadding(left, top, right, bottom);
-        ((View) options.getParent()).setPadding(dp(6) + (landscape ? left : 0), 0,
-                dp(16) + (landscape ? right : 0), 0);
         if (playerLock != null) positionEdgeControl(playerLock, 0, 0, 0, right);
         return insets;
     }
@@ -304,7 +270,6 @@ public final class MainActivity extends Activity {
                 if (BingrLogin.mirrorLogin(activeOrigin, view.getUrl(), target)) {
                     browserSignIn.cancel();
                     activeOrigin = origin;
-                    hostLabel.setText(origin.getHost());
                     openingUrl = origin.resolve("/home");
                     if (customUrl == null) preferences.edit().putString("last", origin.toString()).apply();
                     return false;
@@ -437,7 +402,6 @@ public final class MainActivity extends Activity {
         if (!quiet) {
             webView.stopLoading();
             status.setVisibility(View.GONE);
-            hostLabel.setText("Finding website…");
         }
         URI last = DomainResolver.httpsOrigin(preferences.getString("last", null));
         Future<List<URI>> directory = workers.submit(resolver::directoryEntries);
@@ -463,7 +427,6 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing() || request != domainRequest) return;
                 checking = false;
-                if (activeOrigin != null) hostLabel.setText(activeOrigin.getHost());
                 if (selected == null) {
                     if (!quiet) {
                         showStatus("Bingr’s addresses are currently unreachable. Try again or enter another address.", true);
@@ -481,7 +444,6 @@ public final class MainActivity extends Activity {
         browserSignIn.cancel();
         activeOrigin = DomainResolver.httpsOrigin(url.toString());
         openingUrl = url;
-        hostLabel.setText(activeOrigin.getHost());
         loaded = false;
         loadFailed = false;
         if (customUrl == null) preferences.edit().putString("last", activeOrigin.toString()).apply();
@@ -501,7 +463,7 @@ public final class MainActivity extends Activity {
         String automatic = customUrl == null
                 ? "Check for domain changes" : "Use automatic Bingr domains";
         List<String> options = new ArrayList<>(Arrays.asList(
-                "Change website", automatic, "Reload page", "Open homepage in browser"));
+                "Change website", automatic, "Reload page", "Open homepage in browser", "Exit app"));
         if (browserSignIn.canReopenApproval()) options.add("Open sign-in approval");
         android.app.Dialog sheet = new android.app.Dialog(this);
         sheet.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
@@ -551,7 +513,7 @@ public final class MainActivity extends Activity {
                             break;
                         case 3:
                             Uri page = Uri.parse(openingUrl == null
-                                    ? DomainResolver.PRIMARY.resolve("/home").toString()
+                                    ? DEFAULT_HOME
                                     : openingUrl.toString());
                             try {
                                 startActivity(new Intent(Intent.ACTION_VIEW, page));
@@ -560,6 +522,9 @@ public final class MainActivity extends Activity {
                             }
                             break;
                         case 4:
+                            finish();
+                            break;
+                        case 5:
                             browserSignIn.openApproval();
                             break;
                     }
@@ -710,7 +675,7 @@ public final class MainActivity extends Activity {
     public void onBackPressed() {
         if (video != null) closeVideo(true);
         else if (!checking && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
+        else showOptions();
     }
 
     @Override

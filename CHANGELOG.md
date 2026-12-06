@@ -1,5 +1,11 @@
 # Bingr Android Application release history
 
+## v1.10
+
+- Sets https://hdplay4u.tv/ as the homepage on first launch after installation or upgrade. Later website changes are saved.
+- Removes the native header and uses the full window in portrait and landscape.
+- Android Back opens app settings at the beginning of browser history. Choose Exit app to close.
+
 ## v1.9
 
 - Opens the saved website immediately. Automatic mode starts with the last used domain and checks alternatives if the first address fails.
