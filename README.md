@@ -1,5 +1,7 @@
 # Bingr Android Application
 
+[![Latest stable build](https://img.shields.io/github/v/release/TanmayaGit/bingr-android-application?label=Stable%20build&color=2e8540)](https://github.com/TanmayaGit/bingr-android-application/releases/latest)
+
 An Android application for Bingr with a custom launcher icon, automatic domain fallback, and a saved custom HTTPS address. Full-screen video switches to landscape and can fill the display around the camera cutout. The player lock blocks accidental touches while playback continues.
 
 ## Install
