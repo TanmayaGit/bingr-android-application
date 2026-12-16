@@ -1,5 +1,10 @@
 # Bingr Android Application release history
 
+## v1.12
+
+- Checks HDPlay4u for gambling promotions that combine casino wording with a call to action, including cards added after page load.
+- Tested against simulated promotional text and a regular playback button. Live device behavior is unverified.
+
 ## v1.11
 
 - Filters known advertising hosts and common ad resource paths in WebView. Hides common banner and overlay elements.

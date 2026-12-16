@@ -243,6 +243,11 @@ public final class MainActivity extends Activity {
     }
 
     private void setupWebView() {
+        final String overlayFilter;
+        try (java.util.Scanner script = new java.util.Scanner(
+                getResources().openRawResource(R.raw.overlay_filter), "UTF-8")) {
+            overlayFilter = script.useDelimiter("\\A").next();
+        }
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -269,11 +274,7 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                view.evaluateJavascript("(function(){if(!document.head||document.getElementById('bingr-ad-style'))return;"
-                        + "var s=document.createElement('style');s.id='bingr-ad-style';"
-                        + "s.textContent='ins.adsbygoogle,[data-ad-slot],.ad-banner,.ad-container,.ad-overlay,"
-                        + ".ad-placement,.ad-slot,.popup-ad,.advertisement,iframe[id^=google_ads_iframe],"
-                        + "[id^=div-gpt-ad]{display:none!important}';document.head.appendChild(s)})()", null);
+                view.evaluateJavascript(overlayFilter, null);
             }
 
             @Override
