@@ -249,7 +249,8 @@ public final class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setSupportMultipleWindows(false);
+        // Route new windows to WebChromeClient, whose default policy rejects them.
+        settings.setSupportMultipleWindows(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         if (Build.VERSION.SDK_INT >= 26) settings.setSafeBrowsingEnabled(true);
         WebView.setWebContentsDebuggingEnabled(false);
@@ -257,7 +258,34 @@ public final class MainActivity extends Activity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if (request.isForMainFrame() || !AdFilter.blocks(url.getHost(), url.getPath(), false)) {
+                    return null;
+                }
+                return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content",
+                        Collections.emptyMap(), new java.io.ByteArrayInputStream(new byte[0]));
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                view.evaluateJavascript("(function(){if(!document.head||document.getElementById('bingr-ad-style'))return;"
+                        + "var s=document.createElement('style');s.id='bingr-ad-style';"
+                        + "s.textContent='ins.adsbygoogle,[data-ad-slot],.ad-banner,.ad-container,.ad-overlay,"
+                        + ".ad-placement,.ad-slot,.popup-ad,.advertisement,iframe[id^=google_ads_iframe],"
+                        + "[id^=div-gpt-ad]{display:none!important}';document.head.appendChild(s)})()", null);
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri destination = request.getUrl();
+                if (AdFilter.blocks(destination.getHost(), destination.getPath(), request.isForMainFrame())) {
+                    if (request.isForMainFrame() && !loaded) {
+                        loadFailed = true;
+                        showStatus("Blocked an advertising redirect. Try again or change the website.", true);
+                    }
+                    return true;
+                }
                 if (!request.isForMainFrame()) return false;
                 String target = request.getUrl().toString();
                 URI origin = DomainResolver.httpsOrigin(target);
@@ -289,11 +317,18 @@ public final class MainActivity extends Activity {
                     return true;
                 }
                 if (request.hasGesture()) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
-                    } catch (ActivityNotFoundException unavailable) {
-                        showStatus("No browser is available to open this link.", true);
-                    }
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Open external link?")
+                            .setMessage("Continue to " + origin.getHost() + " in your browser?")
+                            .setNegativeButton("Stay here", null)
+                            .setPositiveButton("Open", (dialog, which) -> {
+                                try {
+                                    startActivity(new Intent(Intent.ACTION_VIEW, destination));
+                                } catch (ActivityNotFoundException unavailable) {
+                                    Toast.makeText(MainActivity.this, "No browser is available.",
+                                            Toast.LENGTH_SHORT).show();
+                                }
+                            }).show();
                 }
                 return true;
             }

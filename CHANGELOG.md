@@ -1,5 +1,11 @@
 # Bingr Android Application release history
 
+## v1.11
+
+- Filters known advertising hosts and common ad resource paths in WebView. Hides common banner and overlay elements.
+- Rejects new browser windows and asks before opening ordinary external links. Links that require a new window may also be blocked.
+- URL filtering tests passed. Live device playback is unverified. Ads embedded in video may still appear.
+
 ## v1.10
 
 - Sets https://hdplay4u.tv/ as the homepage on first launch after installation or upgrade. Later website changes are saved.
