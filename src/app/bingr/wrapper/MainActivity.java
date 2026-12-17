@@ -55,7 +55,7 @@ public final class MainActivity extends Activity {
     private static final String CUSTOM_URL = "custom_url";
     private static final long LOCK_ICON_TIMEOUT_MS = 3_000;
     private static final int EDGE_MARGIN_DP = 12;
-    private static final String DEFAULT_HOME = "https://hdplay4u.tv/";
+    private static final String DEFAULT_HOME = DomainResolver.PRIMARY.resolve("/home").toString();
     private static final int ACCENT = 0xFFA2E8D0;
     private final ExecutorService workers = Executors.newFixedThreadPool(3);
     private final DomainResolver resolver = new DomainResolver(DomainResolver::download);
@@ -97,9 +97,10 @@ public final class MainActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         preferences = getSharedPreferences("domains", MODE_PRIVATE);
-        if (!preferences.getBoolean("hdplay_home_applied", false)) {
-            preferences.edit().putString(CUSTOM_URL, DEFAULT_HOME)
-                    .putBoolean("hdplay_home_applied", true).apply();
+        // Switch to automatic Bingr mode once, then respect subsequent site choices.
+        if (!preferences.getBoolean("bingr_home_v113", false)) {
+            preferences.edit().remove(CUSTOM_URL).remove("last")
+                    .remove("hdplay_home_applied").putBoolean("bingr_home_v113", true).apply();
         }
         customUrl = WebsiteAddress.parse(preferences.getString(CUSTOM_URL, ""));
         root = new FrameLayout(this);
@@ -166,20 +167,73 @@ public final class MainActivity extends Activity {
         }
 
         DisplayCutout cutout = insets.getDisplayCutout();
-        int right = cutout == null ? 0 : cutout.getSafeInsetRight();
-        if (playerLock != null) positionEdgeControl(playerLock, 0, 0, 0, right);
+        safeLeft = cutout == null ? 0 : cutout.getSafeInsetLeft();
+        safeRight = cutout == null ? 0 : cutout.getSafeInsetRight();
+        safeTop = cutout == null ? 0 : cutout.getSafeInsetTop();
+        safeBottom = cutout == null ? 0 : cutout.getSafeInsetBottom();
+        placeLock();
         return insets;
     }
 
-    private void positionEdgeControl(View control, int topDp, int topInset,
-            int leftInset, int rightInset) {
-        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) control.getLayoutParams();
-        int top = dp(topDp) + topInset;
-        int left = dp(EDGE_MARGIN_DP) + leftInset;
-        int right = dp(EDGE_MARGIN_DP) + rightInset;
-        if (params.topMargin == top && params.leftMargin == left && params.rightMargin == right) return;
-        params.setMargins(left, top, right, 0);
-        control.setLayoutParams(params);
+    private int safeLeft, safeRight, safeTop, safeBottom;
+    private float lockX, lockY;
+    private final android.graphics.Rect lockBounds = new android.graphics.Rect();
+
+    private void placeLock() {
+        if (playerLock == null || playerLock.getWidth() == 0) return;
+        int margin = dp(EDGE_MARGIN_DP);
+        int left = safeLeft + margin;
+        int top = safeTop + margin;
+        lockBounds.set(left, top,
+                Math.max(left, player.getWidth() - safeRight - margin - playerLock.getWidth()),
+                Math.max(top, player.getHeight() - safeBottom - margin - playerLock.getHeight()));
+        playerLock.setX(left + lockX * lockBounds.width());
+        playerLock.setY(top + lockY * lockBounds.height());
+    }
+
+    private final class LockDrag implements View.OnTouchListener {
+        private final int slop = android.view.ViewConfiguration.get(MainActivity.this).getScaledTouchSlop();
+        private float downX, downY, startX, startY;
+        private boolean dragging;
+
+        @Override
+        public boolean onTouch(View view, MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                downX = event.getRawX();
+                downY = event.getRawY();
+                startX = lockX;
+                startY = lockY;
+                dragging = false;
+                view.setPressed(true);
+                return true;
+            }
+            if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN) {
+                view.setPressed(false);
+                lockX = startX;
+                lockY = startY;
+                placeLock();
+                return true;
+            }
+            if (!view.isPressed()) return true;
+            float dx = event.getRawX() - downX;
+            float dy = event.getRawY() - downY;
+            if (Math.hypot(dx, dy) > slop) dragging = true;
+            if (dragging) {
+                lockX = Math.max(0f, Math.min(1f, startX + dx / Math.max(1, lockBounds.width())));
+                lockY = Math.max(0f, Math.min(1f, startY + dy / Math.max(1, lockBounds.height())));
+                placeLock();
+            }
+            if (action == MotionEvent.ACTION_UP) {
+                view.setPressed(false);
+                if (dragging) {
+                    preferences.edit().putFloat("lock_x", lockX).putFloat("lock_y", lockY).apply();
+                } else {
+                    view.performClick();
+                }
+            }
+            return true;
+        }
     }
 
     @Override
@@ -197,20 +251,12 @@ public final class MainActivity extends Activity {
         return button;
     }
 
-    private RippleDrawable controlBackground() {
+    private RippleDrawable controlBackground(boolean locked) {
         GradientDrawable pill = new GradientDrawable();
-        pill.setColor(0xE5253030);
-        pill.setStroke(dp(1), 0x556B8F86);
+        pill.setColor(locked ? 0xF5FFFFFF : 0x99000000);
+        pill.setStroke(dp(1), 0x40FFFFFF);
         pill.setCornerRadius(dp(24));
         return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), pill, null);
-    }
-
-    private FrameLayout.LayoutParams edgeControl(int gravity, int topDp) {
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(48), dp(48),
-                gravity);
-        int margin = dp(EDGE_MARGIN_DP);
-        params.setMargins(margin, dp(topDp), margin, 0);
-        return params;
     }
 
     private void enterImmersiveMode() {
@@ -655,13 +701,16 @@ public final class MainActivity extends Activity {
         player.addView(touchShield, new FrameLayout.LayoutParams(-1, -1));
 
         playerLock = new ImageButton(this);
-        playerLock.setBackground(controlBackground());
+        lockX = preferences.getFloat("lock_x", 1f);
+        lockY = preferences.getFloat("lock_y", 0.5f);
+        playerLock.setOnTouchListener(new LockDrag());
+        player.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> placeLock());
         playerLock.setPadding(dp(12), dp(12), dp(12), dp(12));
         playerLock.setOnClickListener(control -> setPlayerLocked(touchShield.getVisibility() != View.VISIBLE));
         playerLock.setOnFocusChangeListener((control, focused) -> {
             if (!focused && playerLock == control) showPlayerLock();
         });
-        player.addView(playerLock, edgeControl(Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0));
+        player.addView(playerLock, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.LEFT));
         root.addView(player, new FrameLayout.LayoutParams(-1, -1));
         root.requestApplyInsets();
         setPlayerLocked(false);
@@ -674,7 +723,8 @@ public final class MainActivity extends Activity {
         touchShield.setVisibility(locked ? View.VISIBLE : View.GONE);
         video.setImportantForAccessibility(locked
                 ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : videoAccessibility);
-        playerLock.setImageTintList(ColorStateList.valueOf(locked ? ACCENT : Color.WHITE));
+        playerLock.setBackground(controlBackground(locked));
+        playerLock.setImageTintList(ColorStateList.valueOf(locked ? Color.BLACK : Color.WHITE));
         playerLock.setImageResource(locked ? R.drawable.ic_lock : R.drawable.ic_lock_open);
         playerLock.setContentDescription(locked ? "Unlock video controls" : "Lock video controls");
         showPlayerLock();

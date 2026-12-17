@@ -1,5 +1,11 @@
 # Bingr Android Application release history
 
+## v1.13
+
+- Opens https://bingr.st/home on first launch after installation or upgrade, resetting the previous site once. Restores automatic Bingr domain recovery. Later custom website choices are saved.
+- Drag the fullscreen lock to reposition it. Tap to lock or unlock. The black and white control remembers its relative position and avoids display cutouts.
+- Domain, sign-in routing and ad filter tests passed. Device playback and drag gestures are unverified.
+
 ## v1.12
 
 - Checks HDPlay4u for gambling promotions that combine casino wording with a call to action, including cards added after page load.
