@@ -1,12 +1,12 @@
-# Bingr Android Application
+# FrameTV Android Application
 
 [![Latest stable build](https://img.shields.io/github/v/release/TanmayaGit/bingr-android-application?label=Stable%20build&color=2e8540)](https://github.com/TanmayaGit/bingr-android-application/releases/latest)
 
-An Android application for Bingr with a custom launcher icon, automatic domain fallback, and a saved custom HTTPS address. Full-screen video switches to landscape and can fill the display around the camera cutout. The player lock blocks accidental touches while playback continues.
+An Android application for [FrameTV](https://framextv.app/) with the site’s play icon and a saved custom HTTPS address. Full-screen video switches to landscape and can fill the display around the camera cutout. The player lock blocks accidental touches while playback continues.
 
 ## Install
 
-Download the signed APK from [Releases](../../releases). Use the latest signed release to update an earlier Bingr installation. Android 7.0 or later is required.
+[Download FrameTV v1.14](release-assets/Bingr-Web-v1.14.apk?raw=true). The archive uses the original Bingr-Web filename. Use the latest signed release to update an earlier Bingr installation. Android 7.0 or later is required.
 
 See the [changelog](CHANGELOG.md) for the release history. Releases v1.0 through v1.5 are preserved as original APKs.
 
@@ -24,9 +24,9 @@ The [APK checksums](release-assets/SHA256SUMS) apply to both GitHub Releases and
 
 A push to `main` containing a new signed APK in `release-assets/` automatically publishes it to GitHub Releases and the existing GitHub Packages archive. Commit `Bingr-Web-vX.Y.apk`, `vX.Y.md` release notes, and the new line in `release-assets/SHA256SUMS` together. The Android version name must match the filename, the version code must increase, and the APK must use the original release signing certificate. Patch versions such as `v1.7.1` are also supported.
 
-## Sign in
+## Website
 
-Email and password sign-in runs inside the app. Google or GitHub sign-in uses Bingr’s browser approval page. Approve the device and then return to the app. If Bingr’s sign-in service is unavailable, the app shows an error. The v1.6 handoff was tested with simulated responses.
+Version 1.14 switches to FrameTV once on upgrade. Later website choices are saved. Use Reset to FrameTV in the menu to restore the default. Sign-in is managed by the selected site.
 
 ## Build
 

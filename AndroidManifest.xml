@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.bingr.wrapper" android:versionCode="14" android:versionName="1.13">
+    package="app.bingr.wrapper" android:versionCode="15" android:versionName="1.14">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:enableOnBackInvokedCallback="false" android:label="Bingr" android:icon="@drawable/app_icon"
+    <application android:enableOnBackInvokedCallback="false" android:label="FrameTV" android:icon="@drawable/app_icon"
         android:theme="@style/BingrTheme"
         android:usesCleartextTraffic="false" android:allowBackup="false">
         <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true" />

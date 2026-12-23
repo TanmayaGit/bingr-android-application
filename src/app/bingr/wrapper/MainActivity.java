@@ -1,5 +1,4 @@
 package app.bingr.wrapper;
-
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
@@ -15,7 +14,6 @@ import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.text.InputType;
 import android.view.DisplayCutout;
 import android.view.Gravity;
@@ -40,69 +38,86 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-
 public final class MainActivity extends Activity {
+
     private static final String CUSTOM_URL = "custom_url";
+
     private static final long LOCK_ICON_TIMEOUT_MS = 3_000;
+
     private static final int EDGE_MARGIN_DP = 12;
-    private static final String DEFAULT_HOME = DomainResolver.PRIMARY.resolve("/home").toString();
+
+    private static final String DEFAULT_HOME = "https://framextv.app/";
+
     private static final int ACCENT = 0xFFA2E8D0;
-    private final ExecutorService workers = Executors.newFixedThreadPool(3);
-    private final DomainResolver resolver = new DomainResolver(DomainResolver::download);
+
     private final int background = 0xFF101316;
+
     private final int foreground = 0xFFF3F5F3;
 
     private FrameLayout root;
+
     private FrameLayout screen;
+
     private LinearLayout status;
+
     private TextView message;
+
     private Button retry;
+
     private Button changeWebsite;
+
     private WebView webView;
+
     private BrowserSignIn browserSignIn;
+
     private View video;
+
     private FrameLayout player;
+
     private View touchShield;
+
     private ImageButton playerLock;
+
     private int previousOrientation;
+
     private int videoAccessibility;
+
     private final Runnable hidePlayerLock = () -> {
         if (playerLock != null && !playerLock.hasFocus()) {
             playerLock.setVisibility(View.INVISIBLE);
         }
     };
+
     private WebChromeClient.CustomViewCallback videoCallback;
+
     private SharedPreferences preferences;
+
     private URI activeOrigin;
+
     private URI openingUrl;
+
     private URI customUrl;
-    private boolean checking;
+
     private boolean loaded;
+
     private boolean loadFailed;
-    private boolean alternateTried;
-    private long lastCheck;
-    private int domainRequest;
 
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
         preferences = getSharedPreferences("domains", MODE_PRIVATE);
-        // Switch to automatic Bingr mode once, then respect subsequent site choices.
-        if (!preferences.getBoolean("bingr_home_v113", false)) {
-            preferences.edit().remove(CUSTOM_URL).remove("last")
-                    .remove("hdplay_home_applied").putBoolean("bingr_home_v113", true).apply();
+        // Set the new home once, then keep any later website choice.
+        if (!preferences.getBoolean("frametv_home_v114", false)) {
+            preferences.edit().putString(CUSTOM_URL, DEFAULT_HOME).remove("last")
+                    .putBoolean("frametv_home_v114", true).apply();
         }
-        customUrl = WebsiteAddress.parse(preferences.getString(CUSTOM_URL, ""));
+        customUrl = WebsiteAddress.parse(preferences.getString(CUSTOM_URL, DEFAULT_HOME));
+        if (customUrl == null) customUrl = URI.create(DEFAULT_HOME);
         root = new FrameLayout(this);
         root.setBackgroundColor(background);
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
@@ -115,7 +130,6 @@ public final class MainActivity extends Activity {
         }
         setContentView(root);
         enterImmersiveMode();
-
         screen = new FrameLayout(this);
         root.addView(screen, new FrameLayout.LayoutParams(-1, -1));
         webView = new WebView(this);
@@ -124,7 +138,6 @@ public final class MainActivity extends Activity {
         screen.addView(webView, page);
         browserSignIn = new BrowserSignIn(this, webView);
         setupWebView();
-
         status = new LinearLayout(this);
         status.setOrientation(LinearLayout.VERTICAL);
         status.setGravity(Gravity.CENTER);
@@ -138,7 +151,6 @@ public final class MainActivity extends Activity {
         title.setTextColor(foreground);
         title.setGravity(Gravity.CENTER);
         status.addView(title);
-
         message = new TextView(this);
         message.setGravity(Gravity.CENTER);
         message.setTextColor(foreground);
@@ -151,7 +163,6 @@ public final class MainActivity extends Activity {
         changeWebsite = button("Change website");
         changeWebsite.setOnClickListener(view -> showWebsiteEditor());
         status.addView(changeWebsite, new LinearLayout.LayoutParams(-2, -2));
-
         if (Build.VERSION.SDK_INT >= 28) {
             root.setOnApplyWindowInsetsListener((view, insets) -> applyDisplayInsets(insets));
             root.requestApplyInsets();
@@ -165,7 +176,6 @@ public final class MainActivity extends Activity {
                     WindowInsets.Type.captionBar() | WindowInsets.Type.ime());
             root.setPadding(available.left, available.top, available.right, available.bottom);
         }
-
         DisplayCutout cutout = insets.getDisplayCutout();
         safeLeft = cutout == null ? 0 : cutout.getSafeInsetLeft();
         safeRight = cutout == null ? 0 : cutout.getSafeInsetRight();
@@ -176,7 +186,9 @@ public final class MainActivity extends Activity {
     }
 
     private int safeLeft, safeRight, safeTop, safeBottom;
+
     private float lockX, lockY;
+
     private final android.graphics.Rect lockBounds = new android.graphics.Rect();
 
     private void placeLock() {
@@ -195,7 +207,6 @@ public final class MainActivity extends Activity {
         private final int slop = android.view.ViewConfiguration.get(MainActivity.this).getScaledTouchSlop();
         private float downX, downY, startX, startY;
         private boolean dragging;
-
         @Override
         public boolean onTouch(View view, MotionEvent event) {
             int action = event.getActionMasked();
@@ -306,7 +317,6 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 26) settings.setSafeBrowsingEnabled(true);
         WebView.setWebContentsDebuggingEnabled(false);
         CookieManager.getInstance().setAcceptCookie(true);
-
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -317,12 +327,10 @@ public final class MainActivity extends Activity {
                 return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content",
                         Collections.emptyMap(), new java.io.ByteArrayInputStream(new byte[0]));
             }
-
             @Override
             public void onPageFinished(WebView view, String url) {
                 view.evaluateJavascript(overlayFilter, null);
             }
-
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri destination = request.getUrl();
@@ -346,22 +354,11 @@ public final class MainActivity extends Activity {
                     browserSignIn.cancel();
                     activeOrigin = origin;
                     openingUrl = origin.resolve("/home");
-                    if (customUrl == null) preferences.edit().putString("last", origin.toString()).apply();
                     return false;
                 }
                 if (request.isRedirect() && !loaded) {
-                    if (customUrl != null) {
-                        activeOrigin = origin;
-                        return false;
-                    }
-                    loadFailed = true;
-                    if (!alternateTried) {
-                        alternateTried = true;
-                        findDomain(activeOrigin);
-                    } else {
-                        showStatus("Bingr redirected to another address. Choose a website to continue.", true);
-                    }
-                    return true;
+                    activeOrigin = origin;
+                    return false;
                 }
                 if (request.hasGesture()) {
                     new AlertDialog.Builder(MainActivity.this)
@@ -379,32 +376,28 @@ public final class MainActivity extends Activity {
                 }
                 return true;
             }
-
             @Override
             public void onPageCommitVisible(WebView view, String url) {
-                if (!checking && !loadFailed && activeOrigin != null
+                if (!loadFailed && activeOrigin != null
                         && activeOrigin.equals(DomainResolver.httpsOrigin(url))) {
                     loaded = true;
                     status.setVisibility(View.GONE);
                 }
             }
-
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (error.getErrorCode() == ERROR_UNSUPPORTED_SCHEME) return;
-                onLoadFailure(request, "The website couldn’t load. Try again or enter another address.", true);
+                onLoadFailure(request, "The website couldn’t load. Try again or enter another address.");
             }
-
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request,
                     WebResourceResponse response) {
                 int code = response.getStatusCode();
                 if (code >= 400) {
                     onLoadFailure(request, "The website returned HTTP " + code
-                            + ". Try again or enter another address.", code == 404 || code >= 500);
+                            + ". Try again or enter another address.");
                 }
             }
-
             @Override
             public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
                 handler.cancel();
@@ -415,7 +408,6 @@ public final class MainActivity extends Activity {
                 }
             }
         });
-
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onShowCustomView(View view, CustomViewCallback callback) {
@@ -425,7 +417,6 @@ public final class MainActivity extends Activity {
                 }
                 showVideo(view, callback);
             }
-
             @Override
             public void onHideCustomView() {
                 closeVideo(false);
@@ -433,35 +424,21 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void onLoadFailure(WebResourceRequest request, String reason, boolean allowFallback) {
-        if (!request.isForMainFrame() || checking || activeOrigin == null
+    private void onLoadFailure(WebResourceRequest request, String reason) {
+        if (!request.isForMainFrame() || activeOrigin == null
                 || !activeOrigin.equals(DomainResolver.httpsOrigin(request.getUrl().toString()))) return;
         loadFailed = true;
-        if (allowFallback && customUrl == null && !loaded && !alternateTried) {
-            alternateTried = true;
-            findDomain(activeOrigin);
-        } else {
-            showStatus(reason, true);
-        }
+        showStatus(reason, true);
     }
 
     private void openStartPage() {
-        alternateTried = false;
-        lastCheck = SystemClock.elapsedRealtime();
-        URI last = DomainResolver.httpsOrigin(preferences.getString("last", null));
-        URI origin = last == null ? DomainResolver.PRIMARY : last;
-        loadHome(customUrl == null ? origin.resolve("/home") : customUrl);
+        loadHome(customUrl);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         browserSignIn.resume();
-        if (customUrl == null && loaded && video == null && !browserSignIn.pending()
-                && !BingrLogin.authenticationPage(webView.getUrl())
-                && SystemClock.elapsedRealtime() - lastCheck > 60_000) {
-            findDomain(null, true);
-        }
     }
 
     @Override
@@ -471,64 +448,12 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
 
-    private void findDomain(URI skip) {
-        findDomain(skip, false);
-    }
-
-    private void findDomain(URI skip, boolean quiet) {
-        if (checking) return;
-        int request = ++domainRequest;
-        lastCheck = SystemClock.elapsedRealtime();
-        if (skip == null) alternateTried = false;
-        checking = true;
-        if (!quiet) {
-            webView.stopLoading();
-            status.setVisibility(View.GONE);
-        }
-        URI last = DomainResolver.httpsOrigin(preferences.getString("last", null));
-        Future<List<URI>> directory = workers.submit(resolver::directoryEntries);
-        Future<URI> known = workers.submit(() -> resolver.choose(last, Collections.emptyList(), skip));
-        workers.execute(() -> {
-            List<URI> listed = Collections.emptyList();
-            try {
-                listed = directory.get(5, TimeUnit.SECONDS);
-            } catch (Exception unavailable) {
-                directory.cancel(true);
-            }
-            URI result = listed.isEmpty() ? null : resolver.choose(last, listed, skip);
-            if (result == null) {
-                try {
-                    result = known.get(12, TimeUnit.SECONDS);
-                } catch (Exception unavailable) {
-                    known.cancel(true);
-                }
-            } else {
-                known.cancel(true);
-            }
-            URI selected = result;
-            runOnUiThread(() -> {
-                if (isDestroyed() || isFinishing() || request != domainRequest) return;
-                checking = false;
-                if (selected == null) {
-                    if (!quiet) {
-                        showStatus("Bingr’s addresses are currently unreachable. Try again or enter another address.", true);
-                    }
-                } else if (!quiet || (video == null && !browserSignIn.pending()
-                        && !BingrLogin.authenticationPage(webView.getUrl())
-                        && !activeOrigin.equals(DomainResolver.httpsOrigin(selected.toString())))) {
-                    loadHome(selected);
-                }
-            });
-        });
-    }
-
     private void loadHome(URI url) {
         browserSignIn.cancel();
         activeOrigin = DomainResolver.httpsOrigin(url.toString());
         openingUrl = url;
         loaded = false;
         loadFailed = false;
-        if (customUrl == null) preferences.edit().putString("last", activeOrigin.toString()).apply();
         status.setVisibility(View.GONE);
         webView.loadUrl(url.toString());
     }
@@ -541,9 +466,8 @@ public final class MainActivity extends Activity {
     }
 
     private void showOptions() {
-        String domain = activeOrigin == null ? "Bingr Web" : activeOrigin.getHost();
-        String automatic = customUrl == null
-                ? "Check for domain changes" : "Use automatic Bingr domains";
+        String domain = activeOrigin == null ? "FrameTV" : activeOrigin.getHost();
+        String automatic = "Reset to FrameTV";
         List<String> options = new ArrayList<>(Arrays.asList(
                 "Change website", automatic, "Reload page", "Open homepage in browser", "Exit app"));
         if (browserSignIn.canReopenApproval()) options.add("Open sign-in approval");
@@ -580,12 +504,12 @@ public final class MainActivity extends Activity {
                             showWebsiteEditor();
                             break;
                         case 1:
-                            customUrl = null;
-                            preferences.edit().remove(CUSTOM_URL).apply();
-                            findDomain(null);
+                            customUrl = URI.create(DEFAULT_HOME);
+                            preferences.edit().putString(CUSTOM_URL, DEFAULT_HOME).remove("last").apply();
+                            openStartPage();
                             break;
                         case 2:
-                            if (!checking && openingUrl != null) {
+                            if (openingUrl != null) {
                                 browserSignIn.cancel();
                                 loadFailed = false;
                                 status.setVisibility(View.GONE);
@@ -636,7 +560,6 @@ public final class MainActivity extends Activity {
         FrameLayout field = new FrameLayout(this);
         field.setPadding(dp(24), dp(8), dp(24), 0);
         field.addView(input, new FrameLayout.LayoutParams(-1, -2));
-
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Change website")
                 .setMessage("Enter a domain or HTTPS website address. It will open each time you launch the app.")
@@ -654,8 +577,6 @@ public final class MainActivity extends Activity {
                 }
                 customUrl = address;
                 preferences.edit().putString(CUSTOM_URL, address.toString()).apply();
-                domainRequest++;
-                checking = false;
                 webView.stopLoading();
                 dialog.dismiss();
                 loadHome(address);
@@ -672,7 +593,6 @@ public final class MainActivity extends Activity {
         videoCallback = callback;
         videoAccessibility = video.getImportantForAccessibility();
         screen.setVisibility(View.GONE);
-
         player = new FrameLayout(this) {
             @Override
             public boolean dispatchTouchEvent(MotionEvent event) {
@@ -692,14 +612,12 @@ public final class MainActivity extends Activity {
         player.setBackgroundColor(Color.BLACK);
         player.setKeepScreenOn(true);
         player.addView(video, new FrameLayout.LayoutParams(-1, -1));
-
         // This transparent layer consumes touches while leaving playback running.
         touchShield = new View(this);
         touchShield.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         touchShield.setClickable(true);
         touchShield.setVisibility(View.GONE);
         player.addView(touchShield, new FrameLayout.LayoutParams(-1, -1));
-
         playerLock = new ImageButton(this);
         lockX = preferences.getFloat("lock_x", 1f);
         lockY = preferences.getFloat("lock_y", 0.5f);
@@ -760,13 +678,12 @@ public final class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (video != null) closeVideo(true);
-        else if (!checking && webView.canGoBack()) webView.goBack();
+        else if (webView.canGoBack()) webView.goBack();
         else showOptions();
     }
 
     @Override
     protected void onDestroy() {
-        workers.shutdownNow();
         browserSignIn.cancel();
         closeVideo(false);
         if (webView != null) {

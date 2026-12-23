@@ -1,4 +1,11 @@
-# Bingr Android Application release history
+# FrameTV Android Application release history
+
+## v1.14
+
+- Renamed the Android app to FrameTV and adapted the website’s play icon for Android launchers.
+- Opens https://framextv.app/ once on upgrade and by default on new installations. Later custom HTTPS addresses are saved. Choose Reset to FrameTV to return.
+- Same package and signing certificate as v1.13. The archive keeps the Bingr-Web filename for compatibility.
+- APK signing, alignment and four Java checks passed. Live playback and sign-in on Android remain unverified.
 
 ## v1.13
 
