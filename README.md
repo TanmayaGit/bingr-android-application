@@ -1,32 +1,14 @@
 # FrameTV Android Application
 
-[![Latest stable build](https://img.shields.io/github/v/release/TanmayaGit/bingr-android-application?label=Stable%20build&color=2e8540)](https://github.com/TanmayaGit/bingr-android-application/releases/latest)
+[Download FrameTV v1.14 · Website only](builds/FrameTV-v1.14-Website.apk?raw=true)
 
-An Android application for [FrameTV](https://framextv.app/) with the site’s play icon and a saved custom HTTPS address. Full-screen video switches to landscape and can fill the display around the camera cutout. The player lock blocks accidental touches while playback continues.
+Opens [framextv.app](https://framextv.app/) directly in Android WebView. The website controls the interface, sign-in, advertising and playback. There are no extra menus, filters, domain settings or player overlays.
 
-## Install
+Android 7.0 or newer. Build 16 uses the same package and signing certificate as build 15. Both display version 1.14. [Check the SHA-256 checksum](builds/SHA256SUMS).
 
-[Download FrameTV v1.14](release-assets/Bingr-Web-v1.14.apk?raw=true). The archive uses the original Bingr-Web filename. Use the latest signed release to update an earlier Bingr installation. Android 7.0 or later is required.
+## Archive
 
-See the [changelog](CHANGELOG.md) for the release history. Releases v1.0 through v1.5 are preserved as original APKs.
-
-## GitHub Packages
-
-The same signed APKs are available from the existing private GitHub Packages archive. After authenticating ORAS to GHCR with package read access, pull the version you need.
-
-```bash
-oras pull ghcr.io/tanmayagit/bingr-web-android:latest
-```
-
-The [APK checksums](release-assets/SHA256SUMS) apply to both GitHub Releases and GitHub Packages.
-
-## Automatic releases
-
-A push to `main` containing a new signed APK in `release-assets/` automatically publishes it to GitHub Releases and the existing GitHub Packages archive. Commit `Bingr-Web-vX.Y.apk`, `vX.Y.md` release notes, and the new line in `release-assets/SHA256SUMS` together. The Android version name must match the filename, the version code must increase, and the APK must use the original release signing certificate. Patch versions such as `v1.7.1` are also supported.
-
-## Website
-
-Version 1.14 switches to FrameTV once on upgrade. Later website choices are saved. Use Reset to FrameTV in the menu to restore the default. Sign-in is managed by the selected site.
+The existing [v1.14 release](../../releases/tag/v1.14) and package contain the earlier build 15. Use the download above for the website-only build. [Release history](CHANGELOG.md).
 
 ## Build
 
